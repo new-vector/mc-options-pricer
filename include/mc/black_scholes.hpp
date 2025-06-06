@@ -29,3 +29,24 @@ inline double bs_price(const OptionSpec& opt) noexcept {
     double disc = std::exp(-opt.rate * opt.maturity);
     if (opt.type == OptionType::Call) {
         return opt.spot * norm_cdf(d1) - opt.strike * disc * norm_cdf(d2);
+    }
+    return opt.strike * disc * norm_cdf(-d2) - opt.spot * norm_cdf(-d1);
+}
+
+inline Greeks bs_greeks(const OptionSpec& opt) noexcept {
+    Greeks g{};
+    if (opt.maturity <= 0.0 || opt.vol <= 0.0) return g;
+    double sqrt_t = std::sqrt(opt.maturity);
+    double d1 = (std::log(opt.spot / opt.strike) +
+                 (opt.rate + 0.5 * opt.vol * opt.vol) * opt.maturity) /
+                (opt.vol * sqrt_t);
+    double pdf = norm_pdf(d1);
+    g.delta = opt.type == OptionType::Call ? norm_cdf(d1) : (norm_cdf(d1) - 1.0);
+    g.gamma = pdf / (opt.spot * opt.vol * sqrt_t);
+    g.vega = opt.spot * pdf * sqrt_t;
+    return g;
+}
+
+// Closed-form discrete-monitoring geometric Asian option price, used as a control variate.
+inline double geom_asian_price(const OptionSpec& opt, int steps) noexcept {
+    if (steps <= 0 || opt.maturity <= 0.0) return bs_price(opt);
