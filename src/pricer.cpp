@@ -35,3 +35,22 @@ void run_european(const OptionSpec& opt, const SimConfig& cfg, uint64_t paths,
     double disc = std::exp(-opt.rate * opt.maturity);
 
     for (uint64_t i = 0; i < paths; ) {
+        auto [z1, z2] = rng.normal_pair();
+        if (cfg.antithetic) {
+            double s_pos = opt.spot * std::exp(drift + sig_sqt * z1);
+            double s_neg = opt.spot * std::exp(drift - sig_sqt * z1);
+            double y = 0.5 * disc *
+                       (calc_payoff(opt.type, s_pos, opt.strike) +
+                        calc_payoff(opt.type, s_neg, opt.strike));
+            double c = 0.5 * disc * (s_pos + s_neg);
+            st.samples += 1;
+            st.sum_y += y;
+            st.sum_y2 += y * y;
+            st.sum_c += c;
+            st.sum_c2 += c * c;
+            st.sum_yc += y * c;
+            ++i;
+            if (i < paths) {
+                double s_p2 = opt.spot * std::exp(drift + sig_sqt * z2);
+                double s_n2 = opt.spot * std::exp(drift - sig_sqt * z2);
+                double y2 = 0.5 * disc *
