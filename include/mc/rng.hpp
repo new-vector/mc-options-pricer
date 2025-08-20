@@ -27,3 +27,23 @@ struct Xoshiro256Plus {
     }
 
     static inline uint64_t rotl(uint64_t x, int k) noexcept {
+        return (x << k) | (x >> (64 - k));
+    }
+
+    uint64_t next_u64() noexcept {
+        uint64_t res = s[0] + s[3];
+        uint64_t t = s[1] << 17;
+        s[2] ^= s[0];
+        s[3] ^= s[1];
+        s[1] ^= s[2];
+        s[0] ^= s[3];
+        s[2] ^= t;
+        s[3] = rotl(s[3], 45);
+        return res;
+    }
+
+    // Uniform in (0, 1) using top 53 bits.
+    double uniform01() noexcept {
+        uint64_t x = next_u64() >> 11;
+        return (static_cast<double>(x) + 0.5) * (1.0 / 9007199254740992.0);
+    }
