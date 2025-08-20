@@ -47,3 +47,18 @@ struct Xoshiro256Plus {
         uint64_t x = next_u64() >> 11;
         return (static_cast<double>(x) + 0.5) * (1.0 / 9007199254740992.0);
     }
+
+    // Marsaglia polar avoids trig calls per pair.
+    std::pair<double, double> normal_pair() noexcept {
+        double u, v, r2;
+        do {
+            u = 2.0 * uniform01() - 1.0;
+            v = 2.0 * uniform01() - 1.0;
+            r2 = u * u + v * v;
+        } while (r2 >= 1.0 || r2 == 0.0);
+        double f = std::sqrt(-2.0 * std::log(r2) / r2);
+        return {u * f, v * f};
+    }
+};
+
+}  // namespace mc
