@@ -72,3 +72,25 @@ void run_european(const OptionSpec& opt, const SimConfig& cfg, uint64_t paths,
                 double y = disc * calc_payoff(opt.type, s, opt.strike);
                 double c = disc * s;
                 st.samples += 1;
+                st.sum_y += y;
+                st.sum_y2 += y * y;
+                st.sum_c += c;
+                st.sum_c2 += c * c;
+                st.sum_yc += y * c;
+            }
+        }
+    }
+}
+
+void run_path_dependent(const OptionSpec& opt, const SimConfig& cfg, uint64_t paths,
+                        uint64_t seed, ThreadStats& st) {
+    Xoshiro256Plus rng(seed);
+    int steps = cfg.num_steps > 0 ? cfg.num_steps : 1;
+    double dt = opt.maturity / static_cast<double>(steps);
+    double drift = (opt.rate - 0.5 * opt.vol * opt.vol) * dt;
+    double sig_sqdt = opt.vol * std::sqrt(dt);
+    double disc = std::exp(-opt.rate * opt.maturity);
+    double inv_steps = 1.0 / static_cast<double>(steps);
+
+    for (uint64_t i = 0; i < paths; ++i) {
+        double s_pos = opt.spot;
