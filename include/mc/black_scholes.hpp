@@ -50,3 +50,19 @@ inline Greeks bs_greeks(const OptionSpec& opt) noexcept {
 // Closed-form discrete-monitoring geometric Asian option price, used as a control variate.
 inline double geom_asian_price(const OptionSpec& opt, int steps) noexcept {
     if (steps <= 0 || opt.maturity <= 0.0) return bs_price(opt);
+    double n = static_cast<double>(steps);
+    double dt = opt.maturity / n;
+    double mu_g = (opt.rate - 0.5 * opt.vol * opt.vol) * dt * (n + 1.0) * 0.5;
+    double var_g = opt.vol * opt.vol * dt * (n + 1.0) * (2.0 * n + 1.0) / (6.0 * n);
+    double sig_g = std::sqrt(var_g);
+    double d1 = (std::log(opt.spot / opt.strike) + mu_g + var_g) / sig_g;
+    double d2 = d1 - sig_g;
+    double disc = std::exp(-opt.rate * opt.maturity);
+    double fwd_g = opt.spot * std::exp(mu_g + 0.5 * var_g);
+    if (opt.type == OptionType::Call) {
+        return disc * (fwd_g * norm_cdf(d1) - opt.strike * norm_cdf(d2));
+    }
+    return disc * (opt.strike * norm_cdf(-d2) - fwd_g * norm_cdf(-d1));
+}
+
+}  // namespace mc
