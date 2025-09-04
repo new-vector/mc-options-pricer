@@ -94,3 +94,36 @@ void run_path_dependent(const OptionSpec& opt, const SimConfig& cfg, uint64_t pa
 
     for (uint64_t i = 0; i < paths; ++i) {
         double s_pos = opt.spot;
+        double s_neg = opt.spot;
+        double sum_pos = 0.0;
+        double sum_neg = 0.0;
+        double log_pos = 0.0;
+        double log_neg = 0.0;
+        bool alive_pos = true;
+        bool alive_neg = true;
+
+        for (int step = 0; step < steps; ) {
+            auto [z1, z2] = rng.normal_pair();
+            double zs[2] = {z1, z2};
+            for (int k = 0; k < 2 && step < steps; ++k, ++step) {
+                double z = zs[k];
+                s_pos *= std::exp(drift + sig_sqdt * z);
+                if (opt.kind == PayoffKind::AsianArithmetic) {
+                    sum_pos += s_pos;
+                    log_pos += std::log(s_pos);
+                } else if (opt.kind == PayoffKind::BarrierDownOut && s_pos <= opt.barrier) {
+                    alive_pos = false;
+                } else if (opt.kind == PayoffKind::BarrierUpOut && s_pos >= opt.barrier) {
+                    alive_pos = false;
+                }
+
+                if (cfg.antithetic) {
+                    s_neg *= std::exp(drift - sig_sqdt * z);
+                    if (opt.kind == PayoffKind::AsianArithmetic) {
+                        sum_neg += s_neg;
+                        log_neg += std::log(s_neg);
+                    } else if (opt.kind == PayoffKind::BarrierDownOut && s_neg <= opt.barrier) {
+                        alive_neg = false;
+                    } else if (opt.kind == PayoffKind::BarrierUpOut && s_neg >= opt.barrier) {
+                        alive_neg = false;
+                    }
