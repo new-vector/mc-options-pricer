@@ -27,3 +27,17 @@ int main() {
     acfg.num_steps = 252;
 
     acfg.antithetic = false;
+    acfg.control_variate = false;
+    auto a_plain = mc::price_mc(asian, acfg);
+
+    acfg.antithetic = true;
+    acfg.control_variate = true;
+    auto a_vr = mc::price_mc(asian, acfg);
+    std::printf("Asian Call plain: %.5f (SE=%.5f) | AV+CV: %.5f (SE=%.5f, %.1fx lower SE)\n",
+                a_plain.price, a_plain.std_err, a_vr.price, a_vr.std_err,
+                a_plain.std_err / a_vr.std_err);
+
+    mc::OptionSpec barrier{mc::OptionType::Call, mc::PayoffKind::BarrierDownOut, 100.0, 100.0, 0.05, 0.20, 1.0, 85.0};
+    auto b_res = mc::price_mc(barrier, acfg);
+    std::printf("Down-and-Out Call (H=85): %.5f (SE=%.5f) time=%.2f ms\n",
+                b_res.price, b_res.std_err, b_res.elapsed_ms);
