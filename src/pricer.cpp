@@ -127,3 +127,38 @@ void run_path_dependent(const OptionSpec& opt, const SimConfig& cfg, uint64_t pa
                     } else if (opt.kind == PayoffKind::BarrierUpOut && s_neg >= opt.barrier) {
                         alive_neg = false;
                     }
+                }
+            }
+        }
+
+        double y = 0.0;
+        double c = 0.0;
+        if (opt.kind == PayoffKind::AsianArithmetic) {
+            double avg_pos = sum_pos * inv_steps;
+            double pay_pos = calc_payoff(opt.type, avg_pos, opt.strike);
+            double g_pos = std::exp(log_pos * inv_steps);
+            double cg_pos = calc_payoff(opt.type, g_pos, opt.strike);
+            if (cfg.antithetic) {
+                double avg_neg = sum_neg * inv_steps;
+                double pay_neg = calc_payoff(opt.type, avg_neg, opt.strike);
+                double g_neg = std::exp(log_neg * inv_steps);
+                double cg_neg = calc_payoff(opt.type, g_neg, opt.strike);
+                y = 0.5 * disc * (pay_pos + pay_neg);
+                c = 0.5 * disc * (cg_pos + cg_neg);
+            } else {
+                y = disc * pay_pos;
+                c = disc * cg_pos;
+            }
+        } else {
+            double pay_pos = alive_pos ? calc_payoff(opt.type, s_pos, opt.strike) : 0.0;
+            if (cfg.antithetic) {
+                double pay_neg = alive_neg ? calc_payoff(opt.type, s_neg, opt.strike) : 0.0;
+                y = 0.5 * disc * (pay_pos + pay_neg);
+            } else {
+                y = disc * pay_pos;
+            }
+        }
+
+        st.samples += 1;
+        st.sum_y += y;
+        st.sum_y2 += y * y;
