@@ -13,3 +13,17 @@ int main() {
 
     auto res = mc::price_mc(euro, cfg);
     double bs = mc::bs_price(euro);
+    std::printf("European Call (1M paths): MC=%.5f (SE=%.5f) BS=%.5f time=%.2f ms\n",
+                res.price, res.std_err, bs, res.elapsed_ms);
+
+    auto g_mc = mc::greeks_mc(euro, cfg);
+    auto g_bs = mc::bs_greeks(euro);
+    std::printf("Greeks MC: delta=%.4f gamma=%.5f vega=%.4f | BS: delta=%.4f gamma=%.5f vega=%.4f\n",
+                g_mc.delta, g_mc.gamma, g_mc.vega, g_bs.delta, g_bs.gamma, g_bs.vega);
+
+    mc::OptionSpec asian{mc::OptionType::Call, mc::PayoffKind::AsianArithmetic, 100.0, 100.0, 0.05, 0.25, 1.0, 0.0};
+    mc::SimConfig acfg;
+    acfg.num_paths = 200000;
+    acfg.num_steps = 252;
+
+    acfg.antithetic = false;
