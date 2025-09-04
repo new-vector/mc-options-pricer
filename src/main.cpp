@@ -41,3 +41,13 @@ int main() {
     auto b_res = mc::price_mc(barrier, acfg);
     std::printf("Down-and-Out Call (H=85): %.5f (SE=%.5f) time=%.2f ms\n",
                 b_res.price, b_res.std_err, b_res.elapsed_ms);
+
+    unsigned hw = std::thread::hardware_concurrency();
+    acfg.num_threads = 1;
+    auto t1 = mc::price_mc(asian, acfg).elapsed_ms;
+    acfg.num_threads = hw > 0 ? static_cast<int>(hw) : 4;
+    auto tn = mc::price_mc(asian, acfg).elapsed_ms;
+    std::printf("Thread scaling (Asian 200k x 252): 1t=%.2f ms, %dt=%.2f ms (%.2fx)\n",
+                t1, acfg.num_threads, tn, t1 / tn);
+    return 0;
+}
