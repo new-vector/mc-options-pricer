@@ -162,3 +162,28 @@ void run_path_dependent(const OptionSpec& opt, const SimConfig& cfg, uint64_t pa
         st.samples += 1;
         st.sum_y += y;
         st.sum_y2 += y * y;
+        st.sum_c += c;
+        st.sum_c2 += c * c;
+        st.sum_yc += y * c;
+    }
+}
+
+}  // namespace
+
+PriceResult price_mc(const OptionSpec& opt, const SimConfig& cfg) {
+    if (opt.spot <= 0.0 || opt.strike <= 0.0 || opt.vol < 0.0 || opt.maturity < 0.0) {
+        throw std::invalid_argument("invalid option parameters");
+    }
+    if (cfg.num_paths == 0) {
+        throw std::invalid_argument("num_paths must be > 0");
+    }
+
+    auto t0 = std::chrono::steady_clock::now();
+
+    int nthreads = cfg.num_threads;
+    if (nthreads <= 0) {
+        unsigned hw = std::thread::hardware_concurrency();
+        nthreads = hw > 0 ? static_cast<int>(hw) : 4;
+    }
+    uint64_t total_units = cfg.antithetic ? ((cfg.num_paths + 1) / 2) : cfg.num_paths;
+    if (static_cast<uint64_t>(nthreads) > total_units) {
