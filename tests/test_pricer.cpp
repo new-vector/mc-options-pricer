@@ -28,3 +28,14 @@ int main() {
     double c_bs = mc::bs_price(call);
     double p_bs = mc::bs_price(put);
 
+    CHECK(std::fabs(c_res.price - c_bs) < 3.5 * c_res.std_err + 0.02);
+    CHECK(std::fabs(p_res.price - p_bs) < 3.5 * p_res.std_err + 0.02);
+
+    // Put-call parity: C - P = S - K * exp(-rT)
+    double lhs = c_res.price - p_res.price;
+    double rhs = call.spot - call.strike * std::exp(-call.rate * call.maturity);
+    CHECK(std::fabs(lhs - rhs) < 0.05);
+
+    // Variance reduction check on Arithmetic Asian
+    mc::OptionSpec asian{mc::OptionType::Call, mc::PayoffKind::AsianArithmetic, 100.0, 100.0, 0.05, 0.25, 1.0, 0.0};
+    mc::SimConfig acfg;
