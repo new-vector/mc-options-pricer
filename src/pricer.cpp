@@ -187,3 +187,28 @@ PriceResult price_mc(const OptionSpec& opt, const SimConfig& cfg) {
     }
     uint64_t total_units = cfg.antithetic ? ((cfg.num_paths + 1) / 2) : cfg.num_paths;
     if (static_cast<uint64_t>(nthreads) > total_units) {
+        nthreads = static_cast<int>(total_units);
+    }
+
+    std::vector<ThreadStats> stats(nthreads);
+    std::vector<std::thread> workers;
+    workers.reserve(nthreads);
+
+    uint64_t base = total_units / static_cast<uint64_t>(nthreads);
+    uint64_t rem = total_units % static_cast<uint64_t>(nthreads);
+
+    for (int tid = 0; tid < nthreads; ++tid) {
+        uint64_t count = base + (static_cast<uint64_t>(tid) < rem ? 1 : 0);
+        uint64_t tseed = cfg.seed + static_cast<uint64_t>(tid + 1) * 0x9e3779b97f4a7c15ULL;
+        workers.emplace_back([&, tid, count, tseed] {
+            if (opt.kind == PayoffKind::European) {
+                run_european(opt, cfg, count, tseed, stats[tid]);
+            } else {
+                run_path_dependent(opt, cfg, count, tseed, stats[tid]);
+            }
+        });
+    }
+    for (auto& w : workers) w.join();
+
+    ThreadStats tot{};
+    for (const auto& s : stats) {
