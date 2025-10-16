@@ -39,3 +39,20 @@ int main() {
     // Variance reduction check on Arithmetic Asian
     mc::OptionSpec asian{mc::OptionType::Call, mc::PayoffKind::AsianArithmetic, 100.0, 100.0, 0.05, 0.25, 1.0, 0.0};
     mc::SimConfig acfg;
+    acfg.num_paths = 100000;
+    acfg.num_steps = 64;
+    acfg.seed = 77;
+    acfg.antithetic = false;
+    acfg.control_variate = false;
+    auto plain = mc::price_mc(asian, acfg);
+
+    acfg.antithetic = true;
+    acfg.control_variate = true;
+    auto vr = mc::price_mc(asian, acfg);
+    CHECK(vr.std_err < plain.std_err * 0.25);
+    CHECK(std::fabs(vr.price - plain.price) < 4.0 * plain.std_err);
+
+    // Down-and-out barrier must be <= vanilla call
+    mc::OptionSpec bar{mc::OptionType::Call, mc::PayoffKind::BarrierDownOut, 100.0, 100.0, 0.05, 0.20, 1.0, 85.0};
+    auto b_res = mc::price_mc(bar, acfg);
+    CHECK(b_res.price > 0.0 && b_res.price < c_bs);
