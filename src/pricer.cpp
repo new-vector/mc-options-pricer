@@ -212,3 +212,40 @@ PriceResult price_mc(const OptionSpec& opt, const SimConfig& cfg) {
 
     ThreadStats tot{};
     for (const auto& s : stats) {
+        tot.samples += s.samples;
+        tot.sum_y += s.sum_y;
+        tot.sum_y2 += s.sum_y2;
+        tot.sum_c += s.sum_c;
+        tot.sum_c2 += s.sum_c2;
+        tot.sum_yc += s.sum_yc;
+    }
+
+    double n = static_cast<double>(tot.samples);
+    double mean_y = tot.sum_y / n;
+    double var_y = (tot.sum_y2 - n * mean_y * mean_y) / (n > 1.0 ? n - 1.0 : 1.0);
+    if (var_y < 0.0) var_y = 0.0;
+
+    double price = mean_y;
+    double var = var_y;
+
+    bool use_cv = cfg.control_variate &&
+                  (opt.kind == PayoffKind::European || opt.kind == PayoffKind::AsianArithmetic);
+    if (use_cv && tot.samples > 1) {
+        double mean_c = tot.sum_c / n;
+        double var_c = (tot.sum_c2 - n * mean_c * mean_c) / (n - 1.0);
+        if (var_c > 1e-18) {
+            double cov_yc = (tot.sum_yc - n * mean_y * mean_c) / (n - 1.0);
+            double beta = cov_yc / var_c;
+            double exp_c = opt.kind == PayoffKind::European
+                               ? opt.spot
+                               : geom_asian_price(opt, cfg.num_steps > 0 ? cfg.num_steps : 1);
+            price = mean_y - beta * (mean_c - exp_c);
+            var = var_y + beta * beta * var_c - 2.0 * beta * cov_yc;
+            if (var < 0.0) var = 0.0;
+        }
+    }
+
+    auto t1 = std::chrono::steady_clock::now();
+    double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+    double se = std::sqrt(var / n);
+
