@@ -249,3 +249,22 @@ PriceResult price_mc(const OptionSpec& opt, const SimConfig& cfg) {
     double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
     double se = std::sqrt(var / n);
 
+    PriceResult res;
+    res.price = price;
+    res.std_err = se;
+    res.ci_low = price - 1.96 * se;
+    res.ci_high = price + 1.96 * se;
+    res.elapsed_ms = ms;
+    return res;
+}
+
+Greeks greeks_mc(const OptionSpec& opt, const SimConfig& cfg) {
+    // Common random numbers across bumped spots/vols keep finite-difference noise low.
+    double ds = opt.spot * 0.01;
+    double dv = 0.01;
+
+    OptionSpec s_up = opt;
+    s_up.spot += ds;
+    OptionSpec s_dn = opt;
+    s_dn.spot -= ds;
+
