@@ -268,3 +268,24 @@ Greeks greeks_mc(const OptionSpec& opt, const SimConfig& cfg) {
     OptionSpec s_dn = opt;
     s_dn.spot -= ds;
 
+    double p0 = price_mc(opt, cfg).price;
+    double p_up = price_mc(s_up, cfg).price;
+    double p_dn = price_mc(s_dn, cfg).price;
+
+    OptionSpec v_up = opt;
+    v_up.vol += dv;
+    OptionSpec v_dn = opt;
+    v_dn.vol = opt.vol > dv ? (opt.vol - dv) : 1e-4;
+    double dv_span = v_up.vol - v_dn.vol;
+
+    double pv_up = price_mc(v_up, cfg).price;
+    double pv_dn = price_mc(v_dn, cfg).price;
+
+    Greeks g;
+    g.delta = (p_up - p_dn) / (2.0 * ds);
+    g.gamma = (p_up - 2.0 * p0 + p_dn) / (ds * ds);
+    g.vega = (pv_up - pv_dn) / dv_span;
+    return g;
+}
+
+}  // namespace mc
