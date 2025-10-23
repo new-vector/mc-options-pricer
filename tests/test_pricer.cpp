@@ -56,3 +56,21 @@ int main() {
     mc::OptionSpec bar{mc::OptionType::Call, mc::PayoffKind::BarrierDownOut, 100.0, 100.0, 0.05, 0.20, 1.0, 85.0};
     auto b_res = mc::price_mc(bar, acfg);
     CHECK(b_res.price > 0.0 && b_res.price < c_bs);
+
+    // CRN Greeks against Black-Scholes
+    auto g_mc = mc::greeks_mc(call, cfg);
+    auto g_bs = mc::bs_greeks(call);
+    CHECK(std::fabs(g_mc.delta - g_bs.delta) < 0.01);
+    CHECK(std::fabs(g_mc.gamma - g_bs.gamma) < 0.005);
+    CHECK(std::fabs(g_mc.vega - g_bs.vega) < 0.5);
+
+    // Multi-thread vs single-thread consistency
+    cfg.num_threads = 1;
+    auto s1 = mc::price_mc(call, cfg);
+    cfg.num_threads = 4;
+    auto s4 = mc::price_mc(call, cfg);
+    CHECK(std::fabs(s1.price - s4.price) < 4.0 * (s1.std_err + s4.std_err));
+
+    std::printf("all mc pricer tests passed\n");
+    return 0;
+}
